@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:native_dio_adapter/native_dio_adapter.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../cache/lru_cache_singleton.dart';
@@ -47,7 +46,14 @@ class DownloadPool {
     if (_poolSize <= 0) {
       throw ArgumentError('Pool size must be greater than 0');
     }
-    _client = Dio()..httpClientAdapter = NativeAdapter();
+    // iOS: the default NativeAdapter routes downloads through cupertino_http,
+    // whose native FFI trampoline is not embedded in this app's build — so
+    // VideoProxy.init throws and the whole cache proxy dies (every video then
+    // plays direct-from-network and nothing is ever cached). A plain Dio() uses
+    // the dart:io adapter, which links reliably on iOS and Android; segment
+    // downloads need no URLSession/Cronet features. (Upstream fix would honor
+    // VideoProxy.httpClientBuilderImpl here, as the parsers already do.)
+    _client = Dio();
     _streamController = StreamController.broadcast();
   }
 
