@@ -268,6 +268,13 @@ class UrlParserDefault implements UrlParser {
 
     int contentLength = requestRangeEnd - requestRangeStart + 1;
     responseHeaders.add('content-length: $contentLength');
+    // A 206 response must carry Content-Range; without it libmpv cannot map the
+    // byte offset of a seek and treats the reply as EOF (video stops mid-file).
+    // Mirrors parseAndroid and UrlParserMp4.parseIOS (PR #49). For open-ended
+    // requests (bytes=N-) requestRangeEnd is contentLength-1, so total = end+1.
+    responseHeaders.add(
+      'content-range: bytes $requestRangeStart-$requestRangeEnd/${requestRangeEnd + 1}',
+    );
     await socket.append(responseHeaders.join('\r\n'));
 
     bool downloading = true;
